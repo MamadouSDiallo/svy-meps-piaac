@@ -1,0 +1,16 @@
+[project]
+name = "svy-meps-piaac"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "altair>=5.5.0",
+    "marimo>=0.26.0",
+    "polars>=2.0.0",
+    "svy==2026.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.marimo.runtime]
+auto_instantiate = true
