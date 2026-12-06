@@ -49,7 +49,7 @@ def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    The code below checks that the 9 expected datasets are present in the MEPS folder:
+    The check below confirms that the 9 expected datasets are present in the MEPS folder:
 
     - [`h251`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-251): **full-year consolidated** file, one row per person:
         - demographics,
@@ -187,16 +187,15 @@ def _(MEPS, pl, svy_io):
     # The eight event types, used below as column names
     EVENTS = [event for event, _ in EVENT_FILES.values()]
 
-    events = pl.concat(
-        [
-            # From each file, keep the person id, the event type and the expenditure.
-            # svy_io.read_stata returns the data and the labels; [0] keeps the data.
-            svy_io.read_stata(MEPS / f"{file}.dta")[0].select(
-                "DUPERSID", event=pl.lit(event), exp=pl.col(xp)
-            )
-            for file, (event, xp) in EVENT_FILES.items()
-        ]
-    )
+    # From each file, keep the person id, the event type and the expenditure.
+    # Names starting with _ stay local to this cell in marimo.
+    _pieces = []
+    for _file, (_event, _xp) in EVENT_FILES.items():
+        _data, _labels = svy_io.read_stata(MEPS / f"{_file}.dta")
+        _pieces.append(_data.select("DUPERSID", event=pl.lit(_event), exp=pl.col(_xp)))
+
+    # Stack the eight files into one table
+    events = pl.concat(_pieces)
 
     events
     return EVENTS, events
@@ -258,16 +257,17 @@ def _(EVENTS, fyc, person_exp, pl):
 
 @app.cell
 def _(EVENTS, meps, mo, pl):
-    # Check: for each person, the event columns should add up to TOTEXP23
+    # Check: for each person, the event columns should add up to TOTEXP23,
+    # within a few dollars because the person file rounds its totals
     _gap = meps.select(
         (pl.sum_horizontal(EVENTS) - pl.col("TOTEXP23")).abs().max()
     ).item()
 
     mo.callout(
         mo.md(
-            f"The event files add up to the person file's total: largest gap per person ${_gap:.2f}."
+            f"Largest gap per person between the event files and the person file's total: ${_gap:.2f}."
         ),
-        kind="success",
+        kind="success" if _gap < 5 else "warn",
     )
 
 
@@ -364,20 +364,18 @@ def _(mo):
 def _(meps, meps_design, pl, svy):
     # Where does an 18-year-old fall with each setting?
     for _right in [True, False]:
-        _grp = (
-            svy.Sample(data=meps, design=meps_design)
-            .wrangling.categorize(
-                "AGELAST",
-                bins=[0, 18, 65, 120],
-                labels=["0-17", "18-64", "65+"],
-                right=_right,
-                into="age_grp",
-            )
-            .data.filter(pl.col("AGELAST") == 18)["age_grp"]
-            .unique()
-            .to_list()
+        # Group the ages with this setting
+        _cut = svy.Sample(data=meps, design=meps_design).wrangling.categorize(
+            "AGELAST",
+            bins=[0, 18, 65, 120],
+            labels=["0-17", "18-64", "65+"],
+            right=_right,
+            into="age_grp",
         )
-        print(f"right={_right}: age 18 falls in {_grp}")
+
+        # The group given to persons aged 18
+        _age_18 = _cut.data.filter(pl.col("AGELAST") == 18)
+        print(f"right={_right}: age 18 falls in {_age_18['age_grp'].unique().to_list()}")
 
 
 @app.cell(hide_code=True)
@@ -615,25 +613,23 @@ def _(meps_sample, svy):
 
 @app.cell
 def _(meps_sample, pl, svy, uninsured):
-    # Standard error of the mean expense of the uninsured by race and ethnicity, three ways:
-    # standard is the default; center and scale apply a singleton rule to those strata.
+    # The same sample three ways: standard is the default;
+    # center and scale apply a singleton rule to the strata found above
+    _samples = {
+        "standard": meps_sample,
+        "center": meps_sample.update_design(singleton=svy.Singleton("center", domains="apply")),
+        "scale": meps_sample.update_design(singleton=svy.Singleton("scale", domains="apply")),
+    }
+
+    # Mean expense of the uninsured by race and ethnicity: keep the SE, named after the rule
     _ses = []
-    for _rule in ["standard", "center", "scale"]:
-        _smp = (
-            meps_sample
-            if _rule == "standard"
-            else meps_sample.update_design(singleton=svy.Singleton(_rule, domains="apply"))
-        )
+    for _rule, _smp in _samples.items():
         _est = _smp.estimation.mean(y="TOTEXP23", by="race_eth", where=uninsured).to_polars()
         _ses.append(_est.select("race_eth", "n", pl.col("se").alias(_rule)))
 
     # One row per race group, one column per rule
-    (
-        _ses[0]
-        .join(_ses[1].drop("n"), on="race_eth")
-        .join(_ses[2].drop("n"), on="race_eth")
-        .sort("race_eth")
-    )
+    _keys = ["race_eth", "n"]
+    _ses[0].join(_ses[1], on=_keys).join(_ses[2], on=_keys).sort("race_eth")
 
 
 @app.cell(hide_code=True)
@@ -678,7 +674,7 @@ def _(mo):
     A **design-based logistic regression** for having any expense:
 
     - age in years enters as a plain column name,
-    - `svy.Cat` marks a categorical term, with the first level as the reference.
+    - `svy.Cat` marks a categorical term, with the first level in alphabetical order as the reference: *Any private* and *Female*.
     """)
 
 

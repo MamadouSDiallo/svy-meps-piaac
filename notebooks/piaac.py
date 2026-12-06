@@ -1,7 +1,11 @@
 import marimo
 
 __generated_with = "0.26.0"
-app = marimo.App(width="medium", app_title="PIAAC 2023 with svy", css_file="custom.css")
+app = marimo.App(
+    width="medium",
+    app_title="PIAAC 2023 with svy",
+    css_file="custom.css",
+)
 
 
 @app.cell(hide_code=True)
@@ -40,10 +44,10 @@ def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    The code below checks that the U.S. public-use file, [`prgusap2.csv`](https://webfs.oecd.org/piaac/cy2-puf-data/CSV/), is present in the PIAAC folder.
+    The check below confirms that the U.S. public-use file, [`prgusap2.csv`](https://webfs.oecd.org/piaac/cy2-puf-data/CSV/), is present in the PIAAC folder.
     It has **one row per adult**, with:
 
-    - the **full-sample weight** `SPFWT0` and the **replicate weights** `SPFWT1`, `SPFWT2`, ...,
+    - the **full-sample weight** `SPFWT0` and the **replicate weights** `SPFWT1` to `SPFWT80`: only the first **44** are real replicates, the rest repeat `SPFWT0`,
     - the **variance method** the file documents: `VEMETHOD`, `VEFAYFAC`, `VENREPS`,
     - **ten plausible values** per domain: `PVLIT1` to `PVLIT10` (literacy), `PVNUM1` to `PVNUM10` (numeracy), `PVAPS1` to `PVAPS10` (adaptive problem solving),
     - background variables such as gender (`GENDER_R`) and age group (`AGEG10LFS`).
@@ -340,7 +344,7 @@ def _(lit, mo, n_pv):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    - **Taylor**, with no strata or PSUs in the design, treats the sample as simple random: the SE shrinks.
+    - **Taylor**, with no strata or PSUs in the design, treats the sample as simple random: the SE shrinks, and svy warns about it.
     - **All 80 columns** shrinks it by a quarter, because `SPFWT45` to `SPFWT80` repeat the full-sample weight.
     - **One plausible value** drops the imputation part.
     """)
@@ -361,13 +365,14 @@ def _(mo):
 
 @app.cell
 def _(piaac_sample, pl, pv_mean):
-    # Mean score in each domain, plausible values combined
-    by_domain_pv = {
-        name: pv_mean(piaac_sample, f"PV{d}").row(0, named=True)
-        for d, name in [("LIT", "Literacy"), ("NUM", "Numeracy"), ("APS", "Adaptive problem solving")]
-    }
+    # Mean score in each domain, plausible values combined; the domain column says which
+    by_domain_pv = pl.concat([
+        pv_mean(piaac_sample, "PVLIT").with_columns(domain=pl.lit("Literacy")),
+        pv_mean(piaac_sample, "PVNUM").with_columns(domain=pl.lit("Numeracy")),
+        pv_mean(piaac_sample, "PVAPS").with_columns(domain=pl.lit("Adaptive problem solving")),
+    ])
 
-    pl.DataFrame([{"domain": name, **row} for name, row in by_domain_pv.items()])
+    by_domain_pv.select("domain", "est", "se")
     return (by_domain_pv,)
 
 
@@ -391,12 +396,13 @@ def _(piaac_sample, pv_mean):
 
 @app.cell
 def _(piaac_sample, pl, svy):
-    # One 0/1 indicator per plausible value: 1 when the score is under 226, Level 1 or below
-    piaac_low = piaac_sample.wrangling.mutate({
-        f"{domain}LOW{i}": (svy.col(f"PV{domain}{i}") < 226).cast(pl.Float64)
-        for domain in ["LIT", "NUM"]
-        for i in range(1, 11)
-    })
+    # One indicator per plausible value, LITLOW1 to LITLOW10 and NUMLOW1 to NUMLOW10:
+    # a score under 226 is Level 1 or below. The cast turns True/False into 1/0, so the mean is a share.
+    piaac_low = piaac_sample.wrangling.mutate(
+        {f"LITLOW{i}": (svy.col(f"PVLIT{i}") < 226).cast(pl.Float64) for i in range(1, 11)}
+    ).wrangling.mutate(
+        {f"NUMLOW{i}": (svy.col(f"PVNUM{i}") < 226).cast(pl.Float64) for i in range(1, 11)}
+    )
 
     piaac_low.data.select("PVLIT1", "LITLOW1", "PVNUM1", "NUMLOW1").head()
     return (piaac_low,)
@@ -405,28 +411,34 @@ def _(piaac_sample, pl, svy):
 @app.cell
 def _(piaac_low, pl, pv_mean):
     # The mean of a 0/1 indicator is a share
-    low = {d: pv_mean(piaac_low, f"{d}LOW").row(0, named=True) for d in ["LIT", "NUM"]}
+    low = pl.concat([
+        pv_mean(piaac_low, "LITLOW").with_columns(domain=pl.lit("Literacy")),
+        pv_mean(piaac_low, "NUMLOW").with_columns(domain=pl.lit("Numeracy")),
+    ])
 
-    pl.DataFrame([{"domain": d, **row} for d, row in low.items()])
+    low.select("domain", "est", "se")
     return (low,)
 
 
 @app.cell(hide_code=True)
 def _(by_domain_pv, compare, lit_by_age, lit_by_gender, low):
+    _domain = {row["domain"]: row for row in by_domain_pv.iter_rows(named=True)}
     _gender = {row["gender"]: row for row in lit_by_gender.iter_rows(named=True)}
     _age = {row["age_grp"]: row for row in lit_by_age.iter_rows(named=True)}
+    _low = {row["domain"]: row for row in low.iter_rows(named=True)}
     compare([
-        *((f"{name}, mean", by_domain_pv[name]["est"], by_domain_pv[name]["se"], est, se) for name, est, se in [
-            ("Literacy", "258", "1.4"), ("Numeracy", "249", "1.6"), ("Adaptive problem solving", "247", "1.4"),
-        ]),
-        *((f"Literacy, {g}", _gender[g]["est"], _gender[g]["se"], est, se) for g, est, se in [
-            ("Men", "257", "2.0"), ("Women", "260", "1.7"),
-        ]),
-        *((f"Literacy, age {a}", _age[a]["est"], _age[a]["se"], est, se) for a, est, se in [
-            ("16-24", "261", "2.7"), ("25-34", "265", "2.8"), ("35-44", "260", "3.1"), ("45-54", "257", "3.2"), ("55-65", "248", "2.4"),
-        ]),
-        ("Literacy, Level 1 or below (%)", 100 * low["LIT"]["est"], 100 * low["LIT"]["se"], "28", None),
-        ("Numeracy, Level 1 or below (%)", 100 * low["NUM"]["est"], 100 * low["NUM"]["se"], "34", None),
+        ("Literacy, mean", _domain["Literacy"]["est"], _domain["Literacy"]["se"], "258", "1.4"),
+        ("Numeracy, mean", _domain["Numeracy"]["est"], _domain["Numeracy"]["se"], "249", "1.6"),
+        ("Adaptive problem solving, mean", _domain["Adaptive problem solving"]["est"], _domain["Adaptive problem solving"]["se"], "247", "1.4"),
+        ("Literacy, Men", _gender["Men"]["est"], _gender["Men"]["se"], "257", "2.0"),
+        ("Literacy, Women", _gender["Women"]["est"], _gender["Women"]["se"], "260", "1.7"),
+        ("Literacy, age 16-24", _age["16-24"]["est"], _age["16-24"]["se"], "261", "2.7"),
+        ("Literacy, age 25-34", _age["25-34"]["est"], _age["25-34"]["se"], "265", "2.8"),
+        ("Literacy, age 35-44", _age["35-44"]["est"], _age["35-44"]["se"], "260", "3.1"),
+        ("Literacy, age 45-54", _age["45-54"]["est"], _age["45-54"]["se"], "257", "3.2"),
+        ("Literacy, age 55-65", _age["55-65"]["est"], _age["55-65"]["se"], "248", "2.4"),
+        ("Literacy, Level 1 or below (%)", 100 * _low["Literacy"]["est"], 100 * _low["Literacy"]["se"], "28", None),
+        ("Numeracy, Level 1 or below (%)", 100 * _low["Numeracy"]["est"], 100 * _low["Numeracy"]["se"], "34", None),
     ])
 
 
