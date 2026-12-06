@@ -10,7 +10,13 @@ def _(mo):
     # PIAAC 2023 with svy
 
     Literacy, numeracy and adaptive problem solving from the U.S. public-use file of the Survey of Adult Skills 2023:
-    Fay's BRR replicate weights and ten plausible values per domain, checked against the figures NCES publishes.
+
+    - **read** the file and **declare** the design with Fay's BRR replicate weights,
+    - **estimate** with replication,
+    - **combine** the ten plausible values with Rubin's rules, and
+    - **check** the results against the figures NCES publishes.
+
+    *Documentation: [svy](https://svylab.com/docs/svy/), starting with its [quick tour](https://svylab.com/docs/svy/tutorials/sample_quicktour.html); [marimo](https://docs.marimo.io) for the notebook itself; [PIAAC at NCES](https://nces.ed.gov/surveys/piaac/) for the survey.*
     """)
 
 
@@ -29,6 +35,21 @@ def _():
     # Set the path to the PIAAC data file
     PIAAC = mo.notebook_dir().parent / "data" / "piaac" / "prgusap2.csv"
     return PIAAC, mo, pl, svy
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The code below checks that the U.S. public-use file, [`prgusap2.csv`](https://webfs.oecd.org/piaac/cy2-puf-data/CSV/), is present in the PIAAC folder.
+    It has **one row per adult**, with:
+
+    - the **full-sample weight** `SPFWT0` and the **replicate weights** `SPFWT1`, `SPFWT2`, ...,
+    - the **variance method** the file documents: `VEMETHOD`, `VEFAYFAC`, `VENREPS`,
+    - **ten plausible values** per domain: `PVLIT1` to `PVLIT10` (literacy), `PVNUM1` to `PVNUM10` (numeracy), `PVAPS1` to `PVAPS10` (adaptive problem solving),
+    - background variables such as gender (`GENDER_R`) and age group (`AGEG10LFS`).
+
+    *If the file is missing, run `uv run get_data.py` from the repository folder.*
+    """)
 
 
 @app.cell(hide_code=True)
@@ -75,27 +96,52 @@ def _(mo):
     mo.md(r"""
     ## 1. The data and the design
 
-    The U.S. public-use file: `;`-separated, with SAS-style missing codes (`.`, `.n`, `.v`, ...).
+    - **read** the file: `;`-separated, with SAS-style missing codes (`.`, `.n`, `.v`, ...),
+    - **look up** the variance method the file documents,
+    - **declare** the design: the full-sample weight and its replicate weights,
+    - **bind** the data to the design and **recode** gender and age group.
     """)
 
 
 @app.cell
 def _(PIAAC, pl):
+    # The file uses ; between fields, and SAS-style codes for missing values
     piaac = pl.read_csv(
         PIAAC,
         separator=";",
         null_values=[".", ".n", ".v", ".r", ".d", ".a", ".u"],
-        infer_schema_length=10_000,
+        infer_schema_length=10_000,  # read more rows before deciding each column's type
     )
-    piaac.select("VEMETHOD", "VEFAYFAC", "VENREPS").unique()
+
+    # One row per adult, and a few thousand columns
+    piaac.shape
     return (piaac,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    The file names its own variance method: Fay's BRR, factor 0.3, 44 replicates.
-    Declare the design once, in the producer's terms: a full-sample weight and its replicate weights.
+    The file names its own variance method: **Fay's BRR**, factor 0.3, **44 replicates**.
+    """)
+
+
+@app.cell
+def _(piaac):
+    # The same value on every row: the method, Fay's factor, and the number of replicates
+    piaac.select("VEMETHOD", "VEFAYFAC", "VENREPS").unique()
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **Declare the design once**, in the producer's terms: the full-sample weight `SPFWT0`, and its replicate weights described by `svy.BrrWgts`:
+
+    - `prefix="SPFWT"`: the replicate weights are the columns `SPFWT1`, `SPFWT2`, ...,
+    - `n_reps=44`: as `VENREPS` says,
+    - `fay_coef=0.3`: Fay's factor, as `VEFAYFAC` says,
+    - `variance_center="estimate"`: deviations are measured from the full-sample estimate, as PIAAC does.
+
+    *svy docs: [Replicate weights](https://svylab.com/docs/svy/tutorials/weighting-replicates.html).*
     """)
 
 
@@ -105,13 +151,20 @@ def _(svy):
         wgt="SPFWT0",
         rep_wgts=svy.BrrWgts(prefix="SPFWT", n_reps=44, fay_coef=0.3, variance_center="estimate"),
     )
+
+    print(piaac_design)
     return (piaac_design,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Bind the data to the design, then derive variables through `sample.wrangling`: the design follows the data.
+    Bind the data to the design, then derive variables through `sample.wrangling`: *the design follows the data*.
+    The block below:
+
+    - **binds** the data to the design in a `Sample`,
+    - **recodes** gender (`GENDER_R`) into `gender`: Men, Women,
+    - **recodes** age group (`AGEG10LFS`) into `age_grp`: 16-24 to 55-65.
     """)
 
 
@@ -135,52 +188,107 @@ def _(mo):
     mo.md(r"""
     ## 2. Replicate weights and plausible values
 
-    One plausible value. Replication is asked for explicitly; the design's `variance_center="estimate"` centres replicates on the full-sample estimate, as PIAAC does.
+    - **One plausible value** first, with replication,
+    - then **all ten**, combined with **Rubin's rules**,
+    - and **what goes into the standard error**, one choice at a time.
+
+    *svy docs: [Estimation](https://svylab.com/docs/svy/tutorials/estimation.html).*
+    """)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Replication is **asked for explicitly** with `method="replication"`; without it, svy uses Taylor linearization.
     """)
 
 
 @app.cell
 def _(piaac_sample):
+    # Mean literacy from the first plausible value, with the 44 replicate weights
     print(piaac_sample.estimation.mean(y="PVLIT1", method="replication"))
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Ten plausible values per domain. `pv_mean` below estimates all ten in one call, then combines them with Rubin's rules:
-    the sampling variance averaged over the ten, plus (1 + 1/10) times the variance between them. svy has no built-in combining yet.
+    PIAAC gives each adult **ten plausible values** per domain, not one score. Estimate with each, then combine them with **Rubin's rules**:
+
+    - the estimate is the **average** of the ten,
+    - its variance adds the **sampling variance**, averaged over the ten, and the **imputation variance**, the variance between the ten, times (1 + 1/10):
+
+    $$\text{SE}^2 = \overline{\text{SE}_m^2} + \left(1 + \tfrac{1}{M}\right) \text{Var}(\hat\theta_m), \qquad M = 10$$
+
+    *svy has no built-in combining yet, so the next cells do it step by step.*
+    """)
+
+
+@app.cell
+def _(piaac_sample):
+    # The ten literacy plausible values, PVLIT1 to PVLIT10, estimated in one call
+    lit_per_pv = piaac_sample.estimation.mean(
+        y=[f"PVLIT{i}" for i in range(1, 11)], method="replication"
+    ).to_polars()
+
+    lit_per_pv.select("y_var", "est", "se")
+    return (lit_per_pv,)
+
+
+@app.cell
+def _(lit_per_pv, pl):
+    # Rubin's rules: average the estimates, then add the two parts of the variance
+    lit_per_pv.select(
+        est=pl.col("est").mean(),
+        sampling_var=(pl.col("se") ** 2).mean(),  # average of the ten squared SEs
+        imputation_var=pl.col("est").var(ddof=1),  # variance between the ten estimates
+    ).with_columns(
+        se=(pl.col("sampling_var") + (1 + 1 / 10) * pl.col("imputation_var")).sqrt()
+    )
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The same steps as a function, `pv_mean`, for **any domain**, any number of plausible values, and any `by=` grouping.
     """)
 
 
 @app.cell
 def _(pl):
     def pv_mean(sample, prefix, by=None, n_pv=10, method="replication"):
+        # Estimate with each plausible value: PVLIT1, PVLIT2, ...
         per_pv = sample.estimation.mean(
             y=[f"{prefix}{i}" for i in range(1, n_pv + 1)], by=by, method=method
         ).to_polars()
+
+        # Average over the plausible values, within each group or once when there is no by=
         keys = [by] if by else []
-        return (
-            per_pv.group_by(keys, maintain_order=True)
-            .agg(
-                est=pl.col("est").mean(),
-                sampling_var=(pl.col("se") ** 2).mean(),
-                imputation_var=pl.col("est").var(ddof=1).fill_null(0),
-            )
-            .with_columns(
-                se=(
-                    pl.col("sampling_var")
-                    + (1 + 1 / n_pv) * pl.col("imputation_var")
-                ).sqrt()
-            )
+        combined = per_pv.group_by(keys, maintain_order=True).agg(
+            est=pl.col("est").mean(),
+            sampling_var=(pl.col("se") ** 2).mean(),
+            # With a single plausible value there is no variance between them
+            imputation_var=pl.col("est").var(ddof=1).fill_null(0),
         )
 
+        # Rubin's rules: sampling variance plus (1 + 1/M) times the variance between plausible values
+        combined = combined.with_columns(
+            se=(pl.col("sampling_var") + (1 + 1 / n_pv) * pl.col("imputation_var")).sqrt()
+        )
+        return combined
+
     return (pv_mean,)
+
+
+@app.cell
+def _(piaac_sample, pv_mean):
+    # The same result as the steps above
+    pv_mean(piaac_sample, "PVLIT")
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    What goes into the standard error of mean literacy. Change one choice at a time; NCES publishes 258 (SE 1.4).
+    **What goes into the standard error** of mean literacy. Change one choice at a time; NCES publishes 258 (SE 1.4).
     """)
 
 
@@ -203,10 +311,16 @@ def _(mo):
 
 @app.cell
 def _(method, n_pv, n_reps, piaac_sample, pv_mean, svy):
+    # Declare all 80 SPFWT columns when asked
     lit_sample = (
-        piaac_sample if n_reps.value == 44
-        else piaac_sample.update_design(rep_wgts=svy.BrrWgts(prefix="SPFWT", n_reps=80, fay_coef=0.3, variance_center="estimate"))
+        piaac_sample
+        if n_reps.value == 44
+        else piaac_sample.update_design(
+            rep_wgts=svy.BrrWgts(prefix="SPFWT", n_reps=80, fay_coef=0.3, variance_center="estimate")
+        )
     )
+
+    # Mean literacy with the variance method and the number of plausible values picked above
     lit = pv_mean(lit_sample, "PVLIT", n_pv=n_pv.value, method=method.value).row(0, named=True)
     return (lit,)
 
@@ -226,32 +340,75 @@ def _(lit, mo, n_pv):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Taylor with no strata or PSUs treats the sample as simple random: the SE shrinks. Declaring all 80 columns shrinks it by
-    a quarter, because `SPFWT45` to `SPFWT80` repeat the full-sample weight. One plausible value drops the imputation part.
+    - **Taylor**, with no strata or PSUs in the design, treats the sample as simple random: the SE shrinks.
+    - **All 80 columns** shrinks it by a quarter, because `SPFWT45` to `SPFWT80` repeat the full-sample weight.
+    - **One plausible value** drops the imputation part.
     """)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Against NCES ([International Data Explorer](https://nces.ed.gov/surveys/piaac/ideuspiaac/)): averages by domain, literacy by gender and age,
-    and the share at Level 1 or below (under 226 points; one indicator per plausible value, then the same combining).
+    ## 3. Check against NCES
+
+    Against NCES's [International Data Explorer](https://nces.ed.gov/surveys/piaac/ideuspiaac/):
+
+    - the **average score** in each of the three domains,
+    - **literacy by gender** and **by age group**,
+    - the **share at Level 1 or below**: under 226 points, as one indicator per plausible value, then the same combining.
     """)
 
 
 @app.cell
-def _(piaac_sample, pl, pv_mean, svy):
+def _(piaac_sample, pl, pv_mean):
+    # Mean score in each domain, plausible values combined
+    by_domain_pv = {
+        name: pv_mean(piaac_sample, f"PV{d}").row(0, named=True)
+        for d, name in [("LIT", "Literacy"), ("NUM", "Numeracy"), ("APS", "Adaptive problem solving")]
+    }
+
+    pl.DataFrame([{"domain": name, **row} for name, row in by_domain_pv.items()])
+    return (by_domain_pv,)
+
+
+@app.cell
+def _(piaac_sample, pv_mean):
+    # Literacy by gender
+    lit_by_gender = pv_mean(piaac_sample, "PVLIT", by="gender")
+
+    lit_by_gender
+    return (lit_by_gender,)
+
+
+@app.cell
+def _(piaac_sample, pv_mean):
+    # Literacy by age group
+    lit_by_age = pv_mean(piaac_sample, "PVLIT", by="age_grp")
+
+    lit_by_age
+    return (lit_by_age,)
+
+
+@app.cell
+def _(piaac_sample, pl, svy):
+    # One 0/1 indicator per plausible value: 1 when the score is under 226, Level 1 or below
     piaac_low = piaac_sample.wrangling.mutate({
         f"{domain}LOW{i}": (svy.col(f"PV{domain}{i}") < 226).cast(pl.Float64)
         for domain in ["LIT", "NUM"]
         for i in range(1, 11)
     })
 
-    by_domain_pv = {name: pv_mean(piaac_sample, f"PV{d}").row(0, named=True) for d, name in [("LIT", "Literacy"), ("NUM", "Numeracy"), ("APS", "Adaptive problem solving")]}
-    lit_by_gender = pv_mean(piaac_sample, "PVLIT", by="gender")
-    lit_by_age = pv_mean(piaac_sample, "PVLIT", by="age_grp")
+    piaac_low.data.select("PVLIT1", "LITLOW1", "PVNUM1", "NUMLOW1").head()
+    return (piaac_low,)
+
+
+@app.cell
+def _(piaac_low, pl, pv_mean):
+    # The mean of a 0/1 indicator is a share
     low = {d: pv_mean(piaac_low, f"{d}LOW").row(0, named=True) for d in ["LIT", "NUM"]}
-    return by_domain_pv, lit_by_age, lit_by_gender, low
+
+    pl.DataFrame([{"domain": d, **row} for d, row in low.items()])
+    return (low,)
 
 
 @app.cell(hide_code=True)
