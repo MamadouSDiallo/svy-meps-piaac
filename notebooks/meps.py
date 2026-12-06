@@ -1,7 +1,11 @@
 import marimo
 
 __generated_with = "0.26.0"
-app = marimo.App(width="medium", app_title="MEPS 2023 with svy", css_file="custom.css")
+app = marimo.App(
+    width="medium",
+    app_title="MEPS 2023 with svy",
+    css_file="custom.css",
+)
 
 
 @app.cell(hide_code=True)
@@ -707,6 +711,7 @@ def _(model):
 def _(mo):
     mo.md(r"""
     *Checked against R's [`survey`](https://r-survey.r-forge.r-project.org/survey/)* (`svychisq`, `svyttest`, `svyglm` with `quasibinomial`): the same table, test statistic and coefficients, **to five decimals**.
+
     More comparisons: [svy vs R's survey across 37 estimators](https://svylab.com/learn/notes/posts/svy-vs-r-comparison/).
     """)
 
