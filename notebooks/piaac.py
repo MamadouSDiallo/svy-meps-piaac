@@ -218,10 +218,11 @@ def _(mo):
     mo.md(r"""
     PIAAC gives each adult **ten plausible values** per domain, not one score. Estimate with each, then combine them with **Rubin's rules**:
 
-    - the estimate is the **average** of the ten,
-    - its variance adds the **sampling variance**, averaged over the ten, and the **imputation variance**, the variance between the ten, times (1 + 1/10):
+    - the estimate is the **average** of the ten, $\bar\theta$,
+    - its variance $T$ adds the **sampling variance** $\bar U$, the average of the ten squared SEs,
+      and the **imputation variance** $B$, the variance between the ten estimates, times (1 + 1/10):
 
-    $$\text{SE}^2 = \overline{\text{SE}_m^2} + \left(1 + \tfrac{1}{M}\right) \text{Var}(\hat\theta_m), \qquad M = 10$$
+    $$T = \bar U + \left(1 + \tfrac{1}{M}\right) B, \qquad \text{SE} = \sqrt{T}, \qquad M = 10$$
 
     *svy has no built-in combining yet, so the next cells do it step by step.*
     """)
@@ -243,8 +244,8 @@ def _(lit_per_pv, pl):
     # Rubin's rules: average the estimates, then add the two parts of the variance
     lit_per_pv.select(
         est=pl.col("est").mean(),
-        sampling_var=(pl.col("se") ** 2).mean(),  # average of the ten squared SEs
-        imputation_var=pl.col("est").var(ddof=1),  # variance between the ten estimates
+        sampling_var=(pl.col("se") ** 2).mean(),  # Ū: average of the ten squared SEs
+        imputation_var=pl.col("est").var(ddof=1),  # B: variance between the ten estimates
     ).with_columns(
         se=(pl.col("sampling_var") + (1 + 1 / 10) * pl.col("imputation_var")).sqrt()
     )
