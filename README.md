@@ -28,7 +28,7 @@ The notebooks are [marimo](https://marimo.io) notebooks, stored as plain Python.
 2. Get this repository and go to its folder:
 
    ```bash
-   git clone <repository URL>
+   git clone https://github.com/MamadouSDiallo/svy-meps-piaac.git
    cd svy-meps-piaac
    ```
 
