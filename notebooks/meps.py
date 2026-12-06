@@ -1,7 +1,7 @@
 import marimo
 
 __generated_with = "0.26.0"
-app = marimo.App(width="medium", app_title="MEPS 2023 with svy")
+app = marimo.App(width="medium", app_title="MEPS 2023 with svy", css_file="custom.css")
 
 
 @app.cell(hide_code=True)
@@ -10,23 +10,62 @@ def _(mo):
     # MEPS 2023 with svy
 
     Health care expenditures from the 2023 Medical Expenditure Panel Survey public-use files:
-    merge the person and event files, declare the design, estimate with Taylor linearization,
-    and check the results against AHRQ's published figures.
+    - **merge** the person and event files,
+    - **declare** the design,
+    - **estimate** with Taylor linearization, and
+    - **check** the results against AHRQ's published figures.
+
+    *Documentation: [svy](https://svylab.com/docs/svy/), starting with its [quick tour](https://svylab.com/docs/svy/tutorials/sample_quicktour.html); [marimo](https://docs.marimo.io) for the notebook itself.*
     """)
 
 
 @app.cell
 def _():
+    import os
+
     import altair as alt
     import marimo as mo
     import polars as pl
-    import svy
     import svy_io
 
+    import svy
+
+    # marimo's output is not a terminal; this keeps the colors in svy's printed results
+    os.environ["FORCE_COLOR"] = "1"
+
+    # Set the folder with the MEPS data
     MEPS = mo.notebook_dir().parent / "data" / "meps"
+
+    # Set the chart colors: svy estimates in teal, AHRQ's published figures in dark gray
     SVY_COLOR = "#0d9488"
     PUBLISHED_COLOR = "#1e293b"
     return MEPS, PUBLISHED_COLOR, SVY_COLOR, alt, mo, pl, svy, svy_io
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The code below checks that the 9 expected datasets are present in the MEPS folder:
+
+    - [`h251`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-251): **full-year consolidated** file, one row per person:
+        - demographics,
+        - the **design variables** (`VARSTR`, `VARPSU`, `PERWT23F`) and
+        - **total expenditure** (`TOTEXP23`)
+    - [`h248a`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248A): prescribed medicines
+    - [`h248b`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248B): dental visits
+    - [`h248c`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248C): other medical expenses
+    - [`h248d`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248D): hospital inpatient stays
+    - [`h248e`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248E): emergency room visits
+    - [`h248f`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248F): outpatient visits
+    - [`h248g`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248G): office-based visits
+    - [`h248h`](https://meps.ahrq.gov/mepsweb/data_stats/download_data_files_detail.jsp?cboPufNumber=HC-248H): home health
+
+    Each file name links to its documentation and codebook on the MEPS site.
+
+    The eight event files have **one row per event**.
+
+    *If a file is missing, run `uv run get_data.py` from the repository folder.*
+    """)
 
 
 @app.cell(hide_code=True)
@@ -75,39 +114,62 @@ def _(mo):
     mo.md(r"""
     ## 1. The data and the design
 
-    A person file (HC-251) and eight event files (HC-248A to H), merged here with Polars.
+    The person file (HC-251) and the eight event files (HC-248A to H) are merged here using Polars:
+
+    - **read** the person file and keep the columns used in this notebook,
+    - **read** the eight event files and **stack** their expenditures,
+    - **sum** each person's expenditures by event type, and **add** them to the person file,
+    - **declare** the design.
     """)
 
 
 @app.cell
 def _(MEPS, svy_io):
-    fyc, labels = svy_io.read_stata(MEPS / "h251.dta")
-    fyc = fyc.select(
-        "DUPERSID",
-        "VARSTR",
-        "VARPSU",
-        "PERWT23F",
-        "AGELAST",
-        "SEX",
-        "RACETHX",
-        "INSCOV23",
-        "POVCAT23",
-        "TOTEXP23",
-    )
-    fyc.shape
-    return fyc, labels
+    # Read the person file: svy_io.read_stata returns the data and the variable labels
+    fyc_all, labels = svy_io.read_stata(MEPS / "h251.dta")
+
+    # One row per person, and over a thousand columns
+    fyc_all.shape
+    return fyc_all, labels
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Eight event files (HC-248A to H), one row per event. Stack their expenditures.
+    Keep only the columns used in this notebook.
+    """)
+
+
+@app.cell
+def _(fyc_all):
+    fyc = fyc_all.select(
+        "DUPERSID",  # person identifier
+        "VARSTR",    # variance stratum
+        "VARPSU",    # variance PSU, within the stratum
+        "PERWT23F",  # person weight
+        "AGELAST",   # age in years
+        "SEX",       # 1 male, 2 female
+        "RACETHX",   # race and ethnicity, 5 categories
+        "INSCOV23",  # insurance coverage: 1 any private, 2 public only, 3 uninsured
+        "POVCAT23",  # family income relative to the poverty line, 5 categories
+        "TOTEXP23",  # total health care expenditure in 2023, dollars
+    )
+
+    fyc.head()
+    return (fyc,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Eight event files (HC-248A to H), **one row per event**. Stack their expenditures.
     """)
 
 
 @app.cell
 def _(MEPS, pl, svy_io):
-    EVENT_FILES = {  # file: (event type, expenditure column)
+    # For each event file: the event type it holds, and its expenditure column
+    EVENT_FILES = {
         "h248a": ("rx", "RXXP23X"),
         "h248b": ("dental", "DVXP23X"),
         "h248c": ("other_med", "OMXP23X"),
@@ -117,57 +179,109 @@ def _(MEPS, pl, svy_io):
         "h248g": ("office", "OBXP23X"),
         "h248h": ("home_health", "HHXP23X"),
     }
+
+    # The eight event types, used below as column names
     EVENTS = [event for event, _ in EVENT_FILES.values()]
 
-    events = pl.concat([
-        svy_io.read_stata(MEPS / f"{file}.dta")[0]  # (frame, metadata)
-        .select("DUPERSID", event=pl.lit(event), exp=pl.col(xp))
-        for file, (event, xp) in EVENT_FILES.items()
-    ])
+    events = pl.concat(
+        [
+            # From each file, keep the person id, the event type and the expenditure.
+            # svy_io.read_stata returns the data and the labels; [0] keeps the data.
+            svy_io.read_stata(MEPS / f"{file}.dta")[0].select(
+                "DUPERSID", event=pl.lit(event), exp=pl.col(xp)
+            )
+            for file, (event, xp) in EVENT_FILES.items()
+        ]
+    )
 
-    events.group_by("event").agg(n=pl.len(), min_exp=pl.col("exp").min()).sort("event")
+    events
     return EVENTS, events
+
+
+@app.cell
+def _(events, pl):
+    # Number of events and the smallest expenditure, by event type
+    events.group_by("event").agg(n=pl.len(), min_exp=pl.col("exp").min()).sort(
+        "event"
+    )
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Home health codes inapplicable payments as `-1`: a code, not a dollar amount. Drop those rows,
-    then make one row per person and event type; persons with no events get zero.
+    Home health codes inapplicable payments as `-1`: **a code, not a dollar amount**.
+
+    Drop those rows, then make one row per person and event type; persons with no events get zero.
     """)
 
 
 @app.cell
-def _(EVENTS, events, fyc, pl):
-    person_exp = events.filter(pl.col("exp") >= 0).pivot(
+def _(events, pl):
+    # Keep real amounts only: -1 means "not applicable", not a payment
+    events_paid = events.filter(pl.col("exp") >= 0)
+
+    # Number of rows dropped
+    events.height - events_paid.height
+    return (events_paid,)
+
+
+@app.cell
+def _(events_paid):
+    # One row per person, one column per event type: the sum of that person's expenditures
+    person_exp = events_paid.pivot(
         on="event",
         index="DUPERSID",
         values="exp",
         aggregate_function="sum",
     )
-    meps = fyc.join(person_exp, on="DUPERSID", how="left").with_columns(
-        pl.col(EVENTS).fill_null(0)
-    )
-    meps.shape
+
+    person_exp
+    return (person_exp,)
+
+
+@app.cell
+def _(EVENTS, fyc, person_exp, pl):
+    # Add the event columns to the person file; persons with no events get 0
+    meps = fyc.join(
+        other=person_exp,
+        on="DUPERSID",
+        how="left",
+    ).with_columns(pl.col(EVENTS).fill_null(0))
+
+    meps
     return (meps,)
 
 
 @app.cell
 def _(EVENTS, meps, mo, pl):
-    _gap = meps.select((pl.sum_horizontal(EVENTS) - pl.col("TOTEXP23")).abs().max()).item()
-    mo.callout(mo.md(f"The event files add up to the person file's total: largest gap per person ${_gap:.2f}."), kind="success")
+    # Check: for each person, the event columns should add up to TOTEXP23
+    _gap = meps.select(
+        (pl.sum_horizontal(EVENTS) - pl.col("TOTEXP23")).abs().max()
+    ).item()
+
+    mo.callout(
+        mo.md(
+            f"The event files add up to the person file's total: largest gap per person ${_gap:.2f}."
+        ),
+        kind="success",
+    )
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Declare the design once, in the producer's terms: MEPS ships strata (`VARSTR`) and PSUs (`VARPSU`).
+    **Declare the design once**, in the producer's terms: MEPS ships strata (`VARSTR`) and PSUs (`VARPSU`).
+
+    AHRQ describes them in [Computing Standard Errors for MEPS Estimates](https://meps.ahrq.gov/mepsweb/survey_comp/standard_errors.jsp).
     """)
 
 
 @app.cell
 def _(svy):
+    # Strata, PSUs within strata, and the person weight, by their column names
     meps_design = svy.Design(stratum="VARSTR", psu="VARPSU", wgt="PERWT23F")
+
+    print(meps_design)
     return (meps_design,)
 
 
@@ -176,7 +290,15 @@ def _(mo):
     mo.md(r"""
     ## 2. Wrangle through the sample
 
-    Bind the data to the design, then derive variables through `sample.wrangling`: the design follows the data.
+    Bind the data to the design, then derive variables through `sample.wrangling`: *the design follows the data*.
+    The block below:
+
+    - **binds** the data to the design in a `Sample`, and attaches the Stata variable labels,
+    - **adds** `any_exp`: True when total expenditure is above zero,
+    - **groups** age into `age_grp`: 0-17, 18-64, 65+,
+    - **recodes** the coded variables into readable labels, each in a new column: `sex`, `race_eth`, `insurance`, `income`.
+
+    *svy docs: [Wrangling](https://svylab.com/docs/svy/tutorials/wrangling.html).*
     """)
 
 
@@ -229,18 +351,27 @@ def _(labels, meps, meps_design, svy):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Why `right=False`: `categorize` defaults to `right=True`, like pandas `cut`, which closes intervals on the right
+    **Why `right=False`:** `categorize` defaults to `right=True`, like pandas `cut`, which closes intervals on the right
     and puts an 18-year-old in "0-17".
     """)
 
 
 @app.cell
 def _(meps, meps_design, pl, svy):
+    # Where does an 18-year-old fall with each setting?
     for _right in [True, False]:
         _grp = (
             svy.Sample(data=meps, design=meps_design)
-            .wrangling.categorize("AGELAST", bins=[0, 18, 65, 120], labels=["0-17", "18-64", "65+"], right=_right, into="age_grp")
-            .data.filter(pl.col("AGELAST") == 18)["age_grp"].unique().to_list()
+            .wrangling.categorize(
+                "AGELAST",
+                bins=[0, 18, 65, 120],
+                labels=["0-17", "18-64", "65+"],
+                right=_right,
+                into="age_grp",
+            )
+            .data.filter(pl.col("AGELAST") == 18)["age_grp"]
+            .unique()
+            .to_list()
         )
         print(f"right={_right}: age 18 falls in {_grp}")
 
@@ -250,14 +381,32 @@ def _(mo):
     mo.md(r"""
     ## 3. Estimate: Taylor linearization, single-PSU strata
 
-    National totals by event type, against AHRQ's published 2023 summary tables
-    ([MEPS-HC Data Tools, Use, Expenditures, and Population](https://datatools.ahrq.gov/meps-hc?tab=use-expenditures-and-population&dash=12): Total expenditures, grouped by event type, $ millions).
+    - **National totals** by event type, against AHRQ's published 2023 summary tables
+      ([MEPS-HC Data Tools, Use, Expenditures, and Population](https://datatools.ahrq.gov/meps-hc?tab=use-expenditures-and-population&dash=12): Total expenditures, grouped by event type, $ millions).
+    - **Means and shares**, overall and within a domain.
+    - **Any domain** from a dropdown, and **medians**.
+    - **Strata with a single PSU** inside a domain.
+
+    *svy docs: [Estimation](https://svylab.com/docs/svy/tutorials/estimation.html).*
     """)
 
 
 @app.cell
-def _(EVENTS, meps_sample, pl):
-    totals = pl.concat([est.to_polars() for est in meps_sample.estimation.total(y=EVENTS)])
+def _(EVENTS, meps_sample):
+    # One total per event type; Taylor linearization is the default for this design
+    event_totals = meps_sample.estimation.total(y=EVENTS)
+
+    # svy returns one result per variable: the first one, prescribed medicines
+    print(event_totals[0])
+    return (event_totals,)
+
+
+@app.cell
+def _(event_totals, pl):
+    # Stack the eight results into one table
+    totals = pl.concat([est.to_polars() for est in event_totals])
+
+    totals.select("y_var", "est", "se", "lci", "uci")
     return (totals,)
 
 
@@ -317,18 +466,42 @@ def _(AHRQ_TOTALS, PUBLISHED_COLOR, SVY_COLOR, alt, pl, totals):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Mean expense per person, the share with any expense, and the mean among persons with an expense by age.
-    `where=` keeps the full design; filtering the rows would not. Published values from the same AHRQ tables.
+    Three estimates, each checked below against the same AHRQ tables:
+
+    - the **mean expense** per person,
+    - the **share of persons** with any expense,
+    - the **mean among persons with an expense**, by age group.
     """)
 
 
 @app.cell
-def _(meps_sample, svy):
+def _(meps_sample):
+    # Mean expenditure per person, over all persons
     meps_mean = meps_sample.estimation.mean(y="TOTEXP23")
+
+    print(meps_mean)
+    return (meps_mean,)
+
+
+@app.cell
+def _(meps_sample):
+    # Share of persons with any expense: a proportion for each value of any_exp
     meps_share = meps_sample.estimation.prop(y="any_exp")
-    meps_by_age = meps_sample.estimation.mean(y="TOTEXP23", by="age_grp", where=svy.col("any_exp"))
+
+    print(meps_share)
+    return (meps_share,)
+
+
+@app.cell
+def _(meps_sample, svy):
+    # Mean among persons with an expense, by age group.
+    # where= keeps every row in the variance; filtering the rows first would not.
+    meps_by_age = meps_sample.estimation.mean(
+        y="TOTEXP23", by="age_grp", where=svy.col("any_exp")
+    )
+
     print(meps_by_age)
-    return meps_by_age, meps_mean, meps_share
+    return (meps_by_age,)
 
 
 @app.cell(hide_code=True)
@@ -348,7 +521,7 @@ def _(compare, meps_by_age, meps_mean, meps_share, pl):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Any domain is one argument away. Pick one:
+    Any domain is **one argument away**. Pick one:
     """)
 
 
@@ -371,12 +544,17 @@ def _(mo):
 
 @app.cell
 def _(domain, meps_sample, svy):
-    by_domain = meps_sample.estimation.mean(y="TOTEXP23", by=domain.value, where=svy.col("any_exp"))
+    # The same estimate as by age group; only by= changes, to the column picked above
+    by_domain = meps_sample.estimation.mean(
+        y="TOTEXP23", by=domain.value, where=svy.col("any_exp")
+    )
+
+    print(by_domain)
     return (by_domain,)
 
 
 @app.cell(hide_code=True)
-def _(SVY_COLOR, alt, by_domain, domain, meps_sample, mo, pl):
+def _(SVY_COLOR, alt, by_domain, domain, meps_sample, pl):
     _df = by_domain.to_polars()
     # Recoded levels are strings and sort alphabetically; plot them in the file's code order.
     _code = {"age_grp": "AGELAST", "sex": "SEX", "race_eth": "RACETHX", "insurance": "INSCOV23", "income": "POVCAT23"}[domain.value]
@@ -386,19 +564,24 @@ def _(SVY_COLOR, alt, by_domain, domain, meps_sample, mo, pl):
         alt.Chart(_df).mark_rule(color=SVY_COLOR, strokeWidth=2).encode(y=_y, x=alt.X("lci:Q", title="Mean expense, $ (95% CI)"), x2="uci:Q")
         + alt.Chart(_df).mark_point(color=SVY_COLOR, filled=True, size=90).encode(y=_y, x="est:Q")
     ).properties(width=420, height=40 * _df.height)
-    mo.hstack([mo.plain_text(str(by_domain)), _chart], justify="start", gap=2)
+    _chart
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Medians work the same way.
+    **Medians** work the same way.
     """)
 
 
 @app.cell
 def _(meps_sample, svy):
-    print(meps_sample.estimation.median(y="TOTEXP23", by="age_grp", where=svy.col("any_exp")))
+    # Median expense among persons with an expense, by age group
+    print(
+        meps_sample.estimation.median(
+            y="TOTEXP23", by="age_grp", where=svy.col("any_exp")
+        )
+    )
 
 
 @app.cell(hide_code=True)
@@ -406,22 +589,47 @@ def _(mo):
     mo.md(r"""
     ### Strata with one PSU
 
-    No MEPS stratum has a single PSU, but domains do: among the uninsured, many strata have rows of a race group in one PSU only.
-    By default svy, like R, uses the usual domain variance; `domains="apply"` handles those strata with the design's singleton rule.
+    - No MEPS stratum has a single PSU, **but domains do**: among the uninsured, many strata have rows of a race group in one PSU only.
+    - By default svy, like R, uses the **usual domain variance**.
+    - `domains="apply"` handles those strata with the **design's singleton rule** instead.
+
+    *svy docs: [Singleton PSUs](https://svylab.com/docs/svy/tutorials/singletons.html).*
     """)
 
 
 @app.cell
-def _(meps_sample, pl, svy):
-    _uninsured = svy.col("insurance") == "Uninsured"
-    print(meps_sample.domain_singletons(by="race_eth", where=_uninsured).height, "strata with one PSU in a domain")
+def _(meps_sample, svy):
+    # The domain: persons without insurance
+    uninsured = svy.col("insurance") == "Uninsured"
 
+    # Strata where a race group of the uninsured has rows in one PSU only
+    singletons = meps_sample.domain_singletons(by="race_eth", where=uninsured)
+
+    singletons
+    return (uninsured,)
+
+
+@app.cell
+def _(meps_sample, pl, svy, uninsured):
+    # Standard error of the mean expense of the uninsured by race and ethnicity, three ways:
+    # standard is the default; center and scale apply a singleton rule to those strata.
     _ses = []
     for _rule in ["standard", "center", "scale"]:
-        _smp = meps_sample if _rule == "standard" else meps_sample.update_design(singleton=svy.Singleton(_rule, domains="apply"))
-        _est = _smp.estimation.mean(y="TOTEXP23", by="race_eth", where=_uninsured).to_polars()
+        _smp = (
+            meps_sample
+            if _rule == "standard"
+            else meps_sample.update_design(singleton=svy.Singleton(_rule, domains="apply"))
+        )
+        _est = _smp.estimation.mean(y="TOTEXP23", by="race_eth", where=uninsured).to_polars()
         _ses.append(_est.select("race_eth", "n", pl.col("se").alias(_rule)))
-    _ses[0].join(_ses[1].drop("n"), on="race_eth").join(_ses[2].drop("n"), on="race_eth").sort("race_eth")
+
+    # One row per race group, one column per rule
+    (
+        _ses[0]
+        .join(_ses[1].drop("n"), on="race_eth")
+        .join(_ses[2].drop("n"), on="race_eth")
+        .sort("race_eth")
+    )
 
 
 @app.cell(hide_code=True)
@@ -429,32 +637,44 @@ def _(mo):
     mo.md(r"""
     ## 4. Tables, tests, and models
 
-    Insurance coverage by age group, as column percentages, with the Rao-Scott test of independence.
+    - **Insurance coverage by age group**, as column percentages, with the Rao-Scott test of independence.
+    - **Mean expense by sex**, with a design-based two-sample t-test.
+    - **A logistic regression** for having any expense, and its average marginal effects.
+
+    *svy docs: [Categorical data analysis](https://svylab.com/docs/svy/tutorials/categorical.html), [GLMs](https://svylab.com/docs/svy/tutorials/glm.html).*
     """)
 
 
 @app.cell
 def _(meps_sample):
-    print(meps_sample.categorical.tabulate(row="insurance", col="age_grp", units="percent", share_of="col"))
+    # Column percentages: each age group's coverage adds up to 100
+    print(
+        meps_sample.categorical.tabulate(
+            row="insurance", col="age_grp", units="percent", share_of="col"
+        )
+    )
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Mean expense by sex: a design-based two-sample t-test, on the design degrees of freedom.
+    Mean expense by sex: a **design-based two-sample t-test**, on the design degrees of freedom.
     """)
 
 
 @app.cell
 def _(meps_sample):
+    # Compares the two means; the degrees of freedom come from the design (PSUs minus strata)
     print(meps_sample.categorical.ttest(y="TOTEXP23", group="sex"))
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    A design-based logistic regression for having any expense. Age in years enters as a plain column name; `svy.Cat` marks a categorical term, with the first level as the reference.
-    Then average marginal effects of insurance coverage, on the probability scale.
+    A **design-based logistic regression** for having any expense:
+
+    - age in years enters as a plain column name,
+    - `svy.Cat` marks a categorical term, with the first level as the reference.
     """)
 
 
@@ -463,16 +683,31 @@ def _(meps_sample, svy):
     model = meps_sample.glm.fit(
         y="any_exp",
         x=["AGELAST", svy.Cat("insurance"), svy.Cat("sex")],
-        family="binomial",
+        family="binomial",  # logistic regression
     )
+
     print(model)
+    return (model,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    **Average marginal effects** of insurance coverage: the change in the probability of any expense
+    compared with private coverage, averaged over the sample.
+    """)
+
+
+@app.cell
+def _(model):
     print(model.margins(variables=["insurance"]))
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Same table, test statistic and coefficients in R's `survey` (`svychisq`, `svyttest`, `svyglm` with `quasibinomial`), to five decimals.
+    *Checked against R's [`survey`](https://r-survey.r-forge.r-project.org/survey/)* (`svychisq`, `svyttest`, `svyglm` with `quasibinomial`): the same table, test statistic and coefficients, **to five decimals**.
+    More comparisons: [svy vs R's survey across 37 estimators](https://svylab.com/learn/notes/posts/svy-vs-r-comparison/).
     """)
 
 
