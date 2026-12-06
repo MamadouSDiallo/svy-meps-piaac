@@ -3,3 +3,4 @@ data/
 __marimo__/
 __pycache__/
 *.part
+.DS_Store
