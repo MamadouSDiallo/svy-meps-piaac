@@ -47,7 +47,7 @@ Each step is its own cell showing its result, and a table puts svy's results nex
    cd svy-meps-piaac
    ```
 
-3. Install the packages at the versions in `uv.lock` (Python 3.13, svy 2026.0 with its `report` extra for formatted results, Polars, Altair, marimo):
+3. Install the packages at the versions in `uv.lock` (Python 3.14, svy 2026.0 with its `report` extra for formatted results, Polars, Altair, marimo):
 
    ```bash
    uv sync
