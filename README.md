@@ -2,10 +2,25 @@
 
 Two worked examples of design-based survey analysis in Python with [svy](https://svylab.com/docs/svy), on public-use files, each checked against the figures the data producer publishes:
 
-- `notebooks/meps.py`: Medical Expenditure Panel Survey 2023. Merge the person and event files, declare strata and PSUs, estimate totals, means, shares and medians with Taylor linearization, handle strata with one PSU in a domain, then tables with the Rao-Scott test, a t-test and a logistic regression. Checked against AHRQ.
-- `notebooks/piaac.py`: Survey of Adult Skills (PIAAC) 2023, U.S. file. Fay's BRR replicate weights and ten plausible values combined with Rubin's rules. Checked against NCES.
+**`notebooks/meps.py`**: Medical Expenditure Panel Survey 2023, checked against AHRQ's published tables.
+
+- **merge** the person file and the eight event files with Polars,
+- **declare** the design: strata, PSUs and the person weight,
+- **wrangle** through the sample: recode and group variables, with the design following the data,
+- **estimate** totals, means, shares and medians with Taylor linearization, for any domain,
+- handle **strata with one PSU** inside a domain,
+- **tables, tests and models**: the Rao-Scott test, a design-based t-test, and a logistic regression with its average marginal effects, checked against R's `survey`.
+
+**`notebooks/piaac.py`**: Survey of Adult Skills (PIAAC) 2023, U.S. public-use file, checked against NCES.
+
+- **declare** the design with Fay's BRR replicate weights, as the file documents them,
+- **estimate** with replication,
+- **combine** the ten plausible values with Rubin's rules, step by step and then as a function,
+- see **what goes into the standard error**: the variance method, the replicates declared, the plausible values combined,
+- **check** the means by domain, gender and age group, and the share at Level 1 or below.
 
 The notebooks are [marimo](https://marimo.io) notebooks, stored as plain Python. They are reactive: change a dropdown or a slider and the cells that depend on it rerun.
+Each step is its own cell showing its result, and a table puts svy's results next to the published figures.
 
 ## Setup
 
@@ -32,7 +47,7 @@ The notebooks are [marimo](https://marimo.io) notebooks, stored as plain Python.
    cd svy-meps-piaac
    ```
 
-3. Install the packages at the versions in `uv.lock` (Python 3.13, svy 2026.0, Polars, marimo):
+3. Install the packages at the versions in `uv.lock` (Python 3.13, svy 2026.0 with its `report` extra for formatted results, Polars, Altair, marimo):
 
    ```bash
    uv sync
