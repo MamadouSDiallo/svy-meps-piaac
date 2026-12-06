@@ -1,7 +1,7 @@
 import marimo
 
 __generated_with = "0.26.0"
-app = marimo.App(width="medium", app_title="PIAAC 2023 with svy")
+app = marimo.App(width="medium", app_title="PIAAC 2023 with svy", css_file="custom.css")
 
 
 @app.cell(hide_code=True)
@@ -16,10 +16,17 @@ def _(mo):
 
 @app.cell
 def _():
+    import os
+
     import marimo as mo
     import polars as pl
+
     import svy
 
+    # marimo's output is not a terminal; this keeps the colors in svy's printed results
+    os.environ["FORCE_COLOR"] = "1"
+
+    # Set the path to the PIAAC data file
     PIAAC = mo.notebook_dir().parent / "data" / "piaac" / "prgusap2.csv"
     return PIAAC, mo, pl, svy
 

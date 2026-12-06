@@ -1,0 +1,4 @@
+/* Tighter line spacing so the box-drawing characters in printed svy results join up. */
+.console-output-area .stdout {
+  line-height: 1.2;
+}

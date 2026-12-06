@@ -6,7 +6,7 @@ dependencies = [
     "altair>=5.5.0",
     "marimo>=0.26.0",
     "polars>=2.0.0",
-    "svy==2026.0",
+    "svy[report]==2026.0",
 ]
 
 [tool.uv]
