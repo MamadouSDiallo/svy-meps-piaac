@@ -17,7 +17,7 @@ def _(mo):
 
     - **read** the file and **declare** the design with Fay's BRR replicate weights,
     - **estimate** with replication,
-    - **combine** the ten plausible values with Rubin's rules, and
+    - **combine** the ten plausible values with Rubin's rules: name them once with `declare()`, and
     - **check** the results against the figures NCES publishes.
 
     *Documentation: [svy](https://svylab.com/docs/svy/), starting with its [quick tour](https://svylab.com/docs/svy/tutorials/sample_quicktour.html); [marimo](https://docs.marimo.io) for the notebook itself; [PIAAC at NCES](https://nces.ed.gov/surveys/piaac/) for the survey.*
@@ -193,10 +193,10 @@ def _(mo):
     ## 2. Replicate weights and plausible values
 
     - **One plausible value** first, with replication,
-    - then **all ten**, combined with **Rubin's rules**,
+    - then **all ten**, named once with `declare()` and combined with **Rubin's rules**,
     - and **what goes into the standard error**, one choice at a time.
 
-    *svy docs: [Estimation](https://svylab.com/docs/svy/tutorials/estimation.html).*
+    *svy docs: [Estimation](https://svylab.com/docs/svy/tutorials/estimation.html), [Imputation](https://svylab.com/docs/svy/tutorials/imputation.html).*
     """)
 
 
@@ -216,77 +216,41 @@ def _(piaac_sample):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    PIAAC gives each adult **ten plausible values** per domain, not one score. Estimate with each, then combine them with **Rubin's rules**:
+    PIAAC gives each adult **ten plausible values** per domain, not one score. svy estimates with each, then combines them with **Rubin's rules**:
 
     - the estimate is the **average** of the ten,
     - its variance adds the **sampling variance**, averaged over the ten, and the **imputation variance**, the variance between the ten, times (1 + 1/10):
 
     $$\text{SE}^2 = \overline{\text{SE}_m^2} + \left(1 + \tfrac{1}{M}\right) \text{Var}(\hat\theta_m), \qquad M = 10$$
 
-    *svy has no built-in combining yet, so the next cells do it step by step.*
+    `sample.imputation.declare()` names the ten columns once; `{}` stands for the number of the plausible value.
+    It is experimental in svy 2026.3, and svy warns about it the first time.
     """)
 
 
 @app.cell
 def _(piaac_sample):
-    # The ten literacy plausible values, PVLIT1 to PVLIT10, estimated in one call
-    lit_per_pv = piaac_sample.estimation.mean(
-        y=[f"PVLIT{i}" for i in range(1, 11)], method="replication"
-    ).to_polars()
-
-    lit_per_pv.select("y_var", "est", "se")
-    return (lit_per_pv,)
-
-
-@app.cell
-def _(lit_per_pv, pl):
-    # Rubin's rules: average the estimates, then add the two parts of the variance
-    lit_per_pv.select(
-        est=pl.col("est").mean(),
-        sampling_var=(pl.col("se") ** 2).mean(),  # average of the ten squared SEs
-        imputation_var=pl.col("est").var(ddof=1),  # variance between the ten estimates
-    ).with_columns(
-        se=(pl.col("sampling_var") + (1 + 1 / 10) * pl.col("imputation_var")).sqrt()
+    # One name for the ten plausible values of each domain
+    pv_sample = (
+        piaac_sample
+        .imputation.declare("literacy", y_imputed="PVLIT{}", method="plausible_values")
+        .imputation.declare("numeracy", y_imputed="PVNUM{}", method="plausible_values")
+        .imputation.declare("problem_solving", y_imputed="PVAPS{}", method="plausible_values")
     )
+    return (pv_sample,)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    The same steps as a function, `pv_mean`, for **any domain**, any number of plausible values, and any `by=` grouping.
+    `literacy` is now a variable like any other: svy estimates it once per plausible value and combines the ten.
     """)
 
 
 @app.cell
-def _(pl):
-    def pv_mean(sample, prefix, by=None, n_pv=10, method="replication"):
-        # Estimate with each plausible value: PVLIT1, PVLIT2, ...
-        per_pv = sample.estimation.mean(
-            y=[f"{prefix}{i}" for i in range(1, n_pv + 1)], by=by, method=method
-        ).to_polars()
-
-        # Average over the plausible values, within each group or once when there is no by=
-        keys = [by] if by else []
-        combined = per_pv.group_by(keys, maintain_order=True).agg(
-            est=pl.col("est").mean(),
-            sampling_var=(pl.col("se") ** 2).mean(),
-            # With a single plausible value there is no variance between them
-            imputation_var=pl.col("est").var(ddof=1).fill_null(0),
-        )
-
-        # Rubin's rules: sampling variance plus (1 + 1/M) times the variance between plausible values
-        combined = combined.with_columns(
-            se=(pl.col("sampling_var") + (1 + 1 / n_pv) * pl.col("imputation_var")).sqrt()
-        )
-        return combined
-
-    return (pv_mean,)
-
-
-@app.cell
-def _(piaac_sample, pv_mean):
-    # The same result as the steps above
-    pv_mean(piaac_sample, "PVLIT")
+def _(pv_sample):
+    # Mean literacy from all ten plausible values
+    print(pv_sample.estimation.mean("literacy", method="replication"))
 
 
 @app.cell(hide_code=True)
@@ -314,7 +278,7 @@ def _(mo):
 
 
 @app.cell
-def _(method, n_pv, n_reps, piaac_sample, pv_mean, svy):
+def _(method, n_pv, n_reps, piaac_sample, svy):
     # Declare all 80 SPFWT columns when asked
     lit_sample = (
         piaac_sample
@@ -325,19 +289,30 @@ def _(method, n_pv, n_reps, piaac_sample, pv_mean, svy):
     )
 
     # Mean literacy with the variance method and the number of plausible values picked above
-    lit = pv_mean(lit_sample, "PVLIT", n_pv=n_pv.value, method=method.value).row(0, named=True)
-    return (lit,)
+    pv_cols = [f"PVLIT{i}" for i in range(1, n_pv.value + 1)]
+    lit_per_pv = lit_sample.estimation.mean(pv_cols, method=method.value).to_polars()
+    if n_pv.value == 1:  # declare() needs at least two columns
+        lit = lit_per_pv.row(0, named=True)
+    else:
+        lit = (
+            lit_sample.imputation.declare("literacy", y_imputed=pv_cols)
+            .estimation.mean("literacy", method=method.value)
+            .to_polars()
+            .row(0, named=True)
+        )
+    return lit, lit_per_pv
 
 
 @app.cell(hide_code=True)
-def _(lit, mo, n_pv):
-    _sampling_se = lit["sampling_var"] ** 0.5
-    _imputation_se = ((1 + 1 / n_pv.value) * lit["imputation_var"]) ** 0.5
+def _(lit, lit_per_pv, mo):
+    # The sampling part averages the squared SEs; the imputation part is the rest of the variance
+    _sampling_var = (lit_per_pv["se"] ** 2).mean()
+    _imputation_var = max(lit["se"] ** 2 - _sampling_var, 0)
     mo.hstack([
         mo.stat(f"{lit['est']:.1f}", label="Mean literacy", caption="NCES: 258"),
         mo.stat(f"{lit['se']:.2f}", label="Standard error", caption="NCES: 1.4"),
-        mo.stat(f"{_sampling_se:.2f}", label="Sampling part", caption="averaged over plausible values"),
-        mo.stat(f"{_imputation_se:.2f}", label="Imputation part", caption="between plausible values"),
+        mo.stat(f"{_sampling_var ** 0.5:.2f}", label="Sampling part", caption="averaged over plausible values"),
+        mo.stat(f"{_imputation_var ** 0.5:.2f}", label="Imputation part", caption="between plausible values"),
     ], justify="start", gap=2)
 
 
@@ -359,38 +334,36 @@ def _(mo):
 
     - the **average score** in each of the three domains,
     - **literacy by gender** and **by age group**,
-    - the **share at Level 1 or below**: under 226 points, as one indicator per plausible value, then the same combining.
+    - the **share at Level 1 or below**: under 226 points, as one indicator per plausible value, declared the same way.
     """)
 
 
 @app.cell
-def _(piaac_sample, pl, pv_mean):
-    # Mean score in each domain, plausible values combined; the domain column says which
-    by_domain_pv = pl.concat([
-        pv_mean(piaac_sample, "PVLIT").with_columns(domain=pl.lit("Literacy")),
-        pv_mean(piaac_sample, "PVNUM").with_columns(domain=pl.lit("Numeracy")),
-        pv_mean(piaac_sample, "PVAPS").with_columns(domain=pl.lit("Adaptive problem solving")),
-    ])
+def _(pv_sample):
+    # Mean score in each domain, in one call
+    by_domain = pv_sample.estimation.mean(
+        ["literacy", "numeracy", "problem_solving"], method="replication"
+    )
 
-    by_domain_pv.select("domain", "est", "se")
-    return (by_domain_pv,)
+    print(by_domain)
+    return (by_domain,)
 
 
 @app.cell
-def _(piaac_sample, pv_mean):
+def _(pv_sample):
     # Literacy by gender
-    lit_by_gender = pv_mean(piaac_sample, "PVLIT", by="gender")
+    lit_by_gender = pv_sample.estimation.mean("literacy", by="gender", method="replication")
 
-    lit_by_gender
+    print(lit_by_gender)
     return (lit_by_gender,)
 
 
 @app.cell
-def _(piaac_sample, pv_mean):
+def _(pv_sample):
     # Literacy by age group
-    lit_by_age = pv_mean(piaac_sample, "PVLIT", by="age_grp")
+    lit_by_age = pv_sample.estimation.mean("literacy", by="age_grp", method="replication")
 
-    lit_by_age
+    print(lit_by_age)
     return (lit_by_age,)
 
 
@@ -398,38 +371,29 @@ def _(piaac_sample, pv_mean):
 def _(piaac_sample, pl, svy):
     # One indicator per plausible value, LITLOW1 to LITLOW10 and NUMLOW1 to NUMLOW10:
     # a score under 226 is Level 1 or below. The cast turns True/False into 1/0, so the mean is a share.
-    piaac_low = piaac_sample.wrangling.mutate(
-        {f"LITLOW{i}": (svy.col(f"PVLIT{i}") < 226).cast(pl.Float64) for i in range(1, 11)}
-    ).wrangling.mutate(
-        {f"NUMLOW{i}": (svy.col(f"PVNUM{i}") < 226).cast(pl.Float64) for i in range(1, 11)}
+    low_sample = (
+        piaac_sample
+        .wrangling.mutate({f"LITLOW{i}": (svy.col(f"PVLIT{i}") < 226).cast(pl.Float64) for i in range(1, 11)})
+        .wrangling.mutate({f"NUMLOW{i}": (svy.col(f"PVNUM{i}") < 226).cast(pl.Float64) for i in range(1, 11)})
+        .imputation.declare("low_literacy", y_imputed="LITLOW{}", method="plausible_values")
+        .imputation.declare("low_numeracy", y_imputed="NUMLOW{}", method="plausible_values")
     )
 
-    piaac_low.data.select("PVLIT1", "LITLOW1", "PVNUM1", "NUMLOW1").head()
-    return (piaac_low,)
-
-
-@app.cell
-def _(piaac_low, pl, pv_mean):
-    # The mean of a 0/1 indicator is a share
-    low = pl.concat([
-        pv_mean(piaac_low, "LITLOW").with_columns(domain=pl.lit("Literacy")),
-        pv_mean(piaac_low, "NUMLOW").with_columns(domain=pl.lit("Numeracy")),
-    ])
-
-    low.select("domain", "est", "se")
+    low = low_sample.estimation.mean(["low_literacy", "low_numeracy"], method="replication")
+    print(low)
     return (low,)
 
 
 @app.cell(hide_code=True)
-def _(by_domain_pv, compare, lit_by_age, lit_by_gender, low):
-    _domain = {row["domain"]: row for row in by_domain_pv.iter_rows(named=True)}
-    _gender = {row["gender"]: row for row in lit_by_gender.iter_rows(named=True)}
-    _age = {row["age_grp"]: row for row in lit_by_age.iter_rows(named=True)}
-    _low = {row["domain"]: row for row in low.iter_rows(named=True)}
+def _(by_domain, compare, lit_by_age, lit_by_gender, low):
+    _domain = {row["y_var"]: row for row in by_domain.to_polars().iter_rows(named=True)}
+    _gender = {row["gender"]: row for row in lit_by_gender.to_polars().iter_rows(named=True)}
+    _age = {row["age_grp"]: row for row in lit_by_age.to_polars().iter_rows(named=True)}
+    _low = {row["y_var"]: row for row in low.to_polars().iter_rows(named=True)}
     compare([
-        ("Literacy, mean", _domain["Literacy"]["est"], _domain["Literacy"]["se"], "258", "1.4"),
-        ("Numeracy, mean", _domain["Numeracy"]["est"], _domain["Numeracy"]["se"], "249", "1.6"),
-        ("Adaptive problem solving, mean", _domain["Adaptive problem solving"]["est"], _domain["Adaptive problem solving"]["se"], "247", "1.4"),
+        ("Literacy, mean", _domain["literacy"]["est"], _domain["literacy"]["se"], "258", "1.4"),
+        ("Numeracy, mean", _domain["numeracy"]["est"], _domain["numeracy"]["se"], "249", "1.6"),
+        ("Adaptive problem solving, mean", _domain["problem_solving"]["est"], _domain["problem_solving"]["se"], "247", "1.4"),
         ("Literacy, Men", _gender["Men"]["est"], _gender["Men"]["se"], "257", "2.0"),
         ("Literacy, Women", _gender["Women"]["est"], _gender["Women"]["se"], "260", "1.7"),
         ("Literacy, age 16-24", _age["16-24"]["est"], _age["16-24"]["se"], "261", "2.7"),
@@ -437,8 +401,8 @@ def _(by_domain_pv, compare, lit_by_age, lit_by_gender, low):
         ("Literacy, age 35-44", _age["35-44"]["est"], _age["35-44"]["se"], "260", "3.1"),
         ("Literacy, age 45-54", _age["45-54"]["est"], _age["45-54"]["se"], "257", "3.2"),
         ("Literacy, age 55-65", _age["55-65"]["est"], _age["55-65"]["se"], "248", "2.4"),
-        ("Literacy, Level 1 or below (%)", 100 * _low["Literacy"]["est"], 100 * _low["Literacy"]["se"], "28", None),
-        ("Numeracy, Level 1 or below (%)", 100 * _low["Numeracy"]["est"], 100 * _low["Numeracy"]["se"], "34", None),
+        ("Literacy, Level 1 or below (%)", 100 * _low["low_literacy"]["est"], 100 * _low["low_literacy"]["se"], "28", None),
+        ("Numeracy, Level 1 or below (%)", 100 * _low["low_numeracy"]["est"], 100 * _low["low_numeracy"]["se"], "34", None),
     ])
 
 

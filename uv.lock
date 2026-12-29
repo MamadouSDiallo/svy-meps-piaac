@@ -1052,7 +1052,7 @@ wheels = [
 
 [[package]]
 name = "svy"
-version = "2026.0"
+version = "2026.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "msgspec" },
@@ -1062,9 +1062,9 @@ dependencies = [
     { name = "svy-io" },
     { name = "svy-rs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/be/0d/75553bdf9bb88106901b12f5b056b782bb13d3fb8287ba521f306a6c9bea/svy-2026.0.tar.gz", hash = "sha256:60c43c10144704f79b5156e01fd025db68d3dda1629190a068088dd78dc80b87", size = 1682836, upload-time = "2026-12-05T17:39:03.837Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/68/5a/7d06441402c6b0f310bfc8c59f6dad753abc9b9a6830bb843cb6a663304d/svy-2026.3.tar.gz", hash = "sha256:5244168e4bd0326c2d52b517200f0282ff23ea615468815e9461f8a1a903d4c3", size = 1860093, upload-time = "2026-12-26T19:35:33.59Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2e/1e/595b100b29c0ef31b44668fb536fe8e29ef5dc995621a6c88feedca6501e/svy-2026.0-py3-none-any.whl", hash = "sha256:393f180ea4ce948744e26b23edc14654bb39aa983fd9d26817be85392e001cd4", size = 1783084, upload-time = "2026-12-05T17:39:02.082Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/da/109e4f1103ca847490e75f66b3d2059b270720776382d1c3eb0525675f2d/svy-2026.3-py3-none-any.whl", hash = "sha256:941b934154a2a5dc30131d7e9a21fde65d35c8ad5bd2ca80c0ee22f5be18b272", size = 1983528, upload-time = "2026-12-26T19:35:31.57Z" },
 ]
 
 [package.optional-dependencies]
@@ -1074,18 +1074,18 @@ report = [
 
 [[package]]
 name = "svy-io"
-version = "0.9.0"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "polars", extra = ["pyarrow"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f6/1a/e21771506de1af6b8b96038c00a283505e6a0f1d299e126c118382500821/svy_io-0.9.0.tar.gz", hash = "sha256:ac897713867fe575d27347492d921608d3e4237a8afec9b8ac845a801bf713d4", size = 322774, upload-time = "2026-11-03T17:59:34.476Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/60/10/404512427d2cc96a758a3888db243393302a50fb75d1ff642082b629fd76/svy_io-0.10.0.tar.gz", hash = "sha256:309ada1d1757cb898e20cbe79f0bba5d9bbd250d4f27253bc7fcbfe8a09f5537", size = 338571, upload-time = "2026-12-11T15:50:34.564Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/20/c1/f66402c1160f281dcf375abcd9a713ee7870fb4c5885558a5da56d4f6b5a/svy_io-0.9.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:d15f4b42ce1bef4acc10629a3911ee2eb63e92709a9ccfdb13421d01c0e36acf", size = 1568672, upload-time = "2026-11-03T17:59:26.426Z" },
-    { url = "https://files.pythonhosted.org/packages/41/c5/708606adb56e3c77e63096245a4ae33671377d834c9eee87d0a1749c4f73/svy_io-0.9.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:a2b0f9f9665db2c814793b6aec3bc33665d03b449198db305df85fbe63913b49", size = 1487797, upload-time = "2026-11-03T17:59:28.091Z" },
-    { url = "https://files.pythonhosted.org/packages/64/16/4cc795de9d29b2589c0b1f379ecd92ab4ad826cf822b57ea825bd483c00c/svy_io-0.9.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:9591af50d640254983345fd9be479ff628bb718b2eace1135255a9348dc50e17", size = 1581006, upload-time = "2026-11-03T17:59:29.699Z" },
-    { url = "https://files.pythonhosted.org/packages/7a/0f/85266dc36ff229bac3a18aed5f5ce7e60c44145e7df9f1116950df592b8b/svy_io-0.9.0-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:1b05e68f4f94020c4aa3e1b136986a15ef1b44a4ed84e8a8269e28e21c8f898b", size = 1636031, upload-time = "2026-11-03T17:59:31.233Z" },
-    { url = "https://files.pythonhosted.org/packages/67/5d/682d98382d6a544a5e7f286873e4be426adbf6ddc3ed8553e091ec00058f/svy_io-0.9.0-cp311-abi3-win_amd64.whl", hash = "sha256:ef85c1105bac4d1a31446f2c04d7bb83d100213e7dfdeb34d8f71313e903fc8d", size = 1536252, upload-time = "2026-11-03T17:59:32.889Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/70/2a37486edb7f487f09fc0103f884bfaace1b2af3725ba2af4a12e20ea664/svy_io-0.10.0-cp312-abi3-macosx_10_12_x86_64.whl", hash = "sha256:c5db8ce52324f4799e60071dda665c5ac197a73c9651076b4351ac33cb55b06e", size = 1678807, upload-time = "2026-12-11T15:50:27.505Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/14/bfe08707570b0e1cd4537982e6be8c811b7623372f9ef4bcbd634ca8f39b/svy_io-0.10.0-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:ef461d70a71ba99f5c4d5f41f14e9596332b9d5c97ec05d32b74e3be25267e21", size = 1574731, upload-time = "2026-12-11T15:50:28.883Z" },
+    { url = "https://files.pythonhosted.org/packages/9b/26/51e2a63ecf22fcaa8755401ac4bf87c5daaa8daa5115641d75a1d30ff7ed/svy_io-0.10.0-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:2e881c18908b3806ff2120ef753b87c8a607fe6d488eadcfb6c22d0785f745b8", size = 1668614, upload-time = "2026-12-11T15:50:30.62Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/67/9444f125b0f29602a87b33ef75d05569e24c03d9f95cf7e3ce4791123c48/svy_io-0.10.0-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:7b665e995a72c8ece1087159ce1447f1df797e68bed452056179a50ec682576c", size = 1737454, upload-time = "2026-12-11T15:50:32.036Z" },
+    { url = "https://files.pythonhosted.org/packages/04/68/32caa63184a0a0933600f404d358998f6f6fa156127b3a7b8fa91751bba1/svy_io-0.10.0-cp312-abi3-win_amd64.whl", hash = "sha256:c41609b2dd84a000293b4b7d930627084698d1841a9afe06d20f1a4c03fce055", size = 1660199, upload-time = "2026-12-11T15:50:33.259Z" },
 ]
 
 [[package]]
@@ -1104,23 +1104,23 @@ requires-dist = [
     { name = "altair", specifier = ">=5.5.0" },
     { name = "marimo", specifier = ">=0.26.0" },
     { name = "polars", specifier = ">=2.0.0" },
-    { name = "svy", extras = ["report"], specifier = "==2026.0" },
+    { name = "svy", extras = ["report"], specifier = "==2026.3" },
 ]
 
 [[package]]
 name = "svy-rs"
-version = "0.22.0"
+version = "0.24.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "polars", extra = ["pyarrow"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7d/50/69bd23a14ceb7ff2c932be6df1c621406d175b8f6d28d945226b7f7e97cf/svy_rs-0.22.0.tar.gz", hash = "sha256:10566aaedde301781ccf82154d86056f41de45308e5e8402bb6cf80f82d7bdf4", size = 259803, upload-time = "2026-12-03T18:23:04.161Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/08/02/5d48ac034555f76123b3d8a4793f5a55524e451f356c0e7cc8bcd95c0e0e/svy_rs-0.24.0.tar.gz", hash = "sha256:b9ce76d2ec2531261b96ff0da2c8b985ba52bef42933f3a907b37e5ab1ac5636", size = 375338, upload-time = "2026-12-26T14:44:05.503Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5c/2c/34aa2b58f3a274755a3a412c0afe787d48188fe5ba4c35195f07b03edf93/svy_rs-0.22.0-cp312-abi3-macosx_10_12_x86_64.whl", hash = "sha256:9c23daeaba36320f8466a96c49063e7d07194bca646abb073a4fb18be5c1bf0e", size = 7218134, upload-time = "2026-12-03T18:22:52.518Z" },
-    { url = "https://files.pythonhosted.org/packages/87/28/73c7b909a9cea48cc2e1249bf3e078f319e0055db3610a11edaac60efbf0/svy_rs-0.22.0-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:d8f3f996150e201eb8246ce196f8d3f8f3bf634b804e985a09c80a68ed33a1dd", size = 6503914, upload-time = "2026-12-03T18:22:54.948Z" },
-    { url = "https://files.pythonhosted.org/packages/75/c3/a6e378d738188992f2905ff8d06246a809da15096aa61d66557b301e39a9/svy_rs-0.22.0-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:b4451563c0c86cba44502203d4903b1e6cd44aeacf8b9f7271c8e5db299f9785", size = 7758581, upload-time = "2026-12-03T18:22:57.34Z" },
-    { url = "https://files.pythonhosted.org/packages/2d/cf/389f5076c671df63cf4e26c06ab623d013ea5b600338a46519e67e830185/svy_rs-0.22.0-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:148d52cfff37a87798a084d15c26ce18caad0c5499ae25d2eff1165bd2c8f4fd", size = 7634542, upload-time = "2026-12-03T18:22:59.696Z" },
-    { url = "https://files.pythonhosted.org/packages/a5/c2/6ac6d4d64982d9e134879c344514c150c3bd1955f6d5ffa1105859f8cbf7/svy_rs-0.22.0-cp312-abi3-win_amd64.whl", hash = "sha256:c66fee8c2a7653f5785ea14a6a1018b147351d53f63cd638c8979fb451de308c", size = 7272254, upload-time = "2026-12-03T18:23:02.23Z" },
+    { url = "https://files.pythonhosted.org/packages/20/53/0b0fa7b007237c5194870f4e018f0e91d6e278a93238311b881143266441/svy_rs-0.24.0-cp312-abi3-macosx_10_12_x86_64.whl", hash = "sha256:5595b14abea6f6ab1068e2117ba94e2a8d89292c22af420a0bb22254454da676", size = 7813235, upload-time = "2026-12-26T14:43:56.132Z" },
+    { url = "https://files.pythonhosted.org/packages/54/5e/9d014ab41608f44c842a286129c2a21fcb9b8393066d780d8595ff25d2a1/svy_rs-0.24.0-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:e56117841fd0aa2fe928c6cadb1cce6f9bbcd739e22108797688a6ead41f8162", size = 7015167, upload-time = "2026-12-26T14:43:58.145Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/82/adb9bafe6830be3f007d2f66b1652784e7e39704c7ceef010fc492e887b4/svy_rs-0.24.0-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:6d73f53bfefc92d6e9fd5262773e407b5e235045b5371e193a180cb47b7c1cdd", size = 8266885, upload-time = "2026-12-26T14:43:59.995Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/e9/fca1298d025338a5981e52ef97d555c4846f82d5db4e29ad2ee6b14a7041/svy_rs-0.24.0-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:fbf573db504a4df798a2d2e4ee3954224fa0d227576f5bf895a77a596665a59e", size = 8173036, upload-time = "2026-12-26T14:44:02.099Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/d5/f9cb40fe403ee04f556da0a94a472931b19defe5642eec70a2c3cb087508/svy_rs-0.24.0-cp312-abi3-win_amd64.whl", hash = "sha256:c01f8ba94787ad8e9573500e53805af5666c176829a70f04dc4305b1a90f0fcf", size = 7814811, upload-time = "2026-12-26T14:44:03.841Z" },
 ]
 
 [[package]]

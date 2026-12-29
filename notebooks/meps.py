@@ -680,10 +680,10 @@ def _(mo):
 
 @app.cell
 def _(meps_sample, svy):
-    model = meps_sample.glm.fit(
+    # Logistic regression
+    model = meps_sample.glm.binary(
         y="any_exp",
         x=["AGELAST", svy.Cat("insurance"), svy.Cat("sex")],
-        family="binomial",  # logistic regression
     )
 
     print(model)
