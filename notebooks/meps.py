@@ -130,11 +130,11 @@ def _(mo):
 @app.cell
 def _(MEPS, svy_io):
     # Read the person file: svy_io.read_stata returns the data and the variable labels
-    fyc_all, labels = svy_io.read_stata(MEPS / "h251.dta")
+    persons_all, labels = svy_io.read_stata(MEPS / "h251.dta")
 
     # One row per person, and over a thousand columns
-    fyc_all.shape
-    return fyc_all, labels
+    persons_all.shape
+    return persons_all, labels
 
 
 @app.cell(hide_code=True)
@@ -145,8 +145,8 @@ def _(mo):
 
 
 @app.cell
-def _(fyc_all):
-    fyc = fyc_all.select(
+def _(persons_all):
+    persons = persons_all.select(
         "DUPERSID",  # person identifier
         "VARSTR",    # variance stratum
         "VARPSU",    # variance PSU, within the stratum
@@ -159,8 +159,8 @@ def _(fyc_all):
         "TOTEXP23",  # total health care expenditure in 2023, dollars
     )
 
-    fyc.head()
-    return (fyc,)
+    persons.head()
+    return (persons,)
 
 
 @app.cell(hide_code=True)
@@ -190,9 +190,9 @@ def _(MEPS, pl, svy_io):
     # From each file, keep the person id, the event type and the expenditure.
     # Names starting with _ stay local to this cell in marimo.
     _pieces = []
-    for _file, (_event, _xp) in EVENT_FILES.items():
+    for _file, (_event, _col) in EVENT_FILES.items():
         _data, _labels = svy_io.read_stata(MEPS / f"{_file}.dta")
-        _pieces.append(_data.select("DUPERSID", event=pl.lit(_event), exp=pl.col(_xp)))
+        _pieces.append(_data.select("DUPERSID", event=pl.lit(_event), exp=pl.col(_col)))
 
     # Stack the eight files into one table
     events = pl.concat(_pieces)
@@ -231,22 +231,22 @@ def _(events, pl):
 @app.cell
 def _(events_paid):
     # One row per person, one column per event type: the sum of that person's expenditures
-    person_exp = events_paid.pivot(
+    per_person = events_paid.pivot(
         on="event",
         index="DUPERSID",
         values="exp",
         aggregate_function="sum",
     )
 
-    person_exp
-    return (person_exp,)
+    per_person
+    return (per_person,)
 
 
 @app.cell
-def _(EVENTS, fyc, person_exp, pl):
+def _(EVENTS, per_person, persons, pl):
     # Add the event columns to the person file; persons with no events get 0
-    meps = fyc.join(
-        other=person_exp,
+    meps = persons.join(
+        other=per_person,
         on="DUPERSID",
         how="left",
     ).with_columns(pl.col(EVENTS).fill_null(0))

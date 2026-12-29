@@ -218,10 +218,11 @@ def _(mo):
     mo.md(r"""
     PIAAC gives each adult **ten plausible values** per domain, not one score. svy estimates with each, then combines them with **Rubin's rules**:
 
-    - the estimate is the **average** of the ten,
-    - its variance adds the **sampling variance**, averaged over the ten, and the **imputation variance**, the variance between the ten, times (1 + 1/10):
+    - the estimate is the **average** of the ten, $\bar\theta$,
+    - its variance $T$ adds the **sampling variance** $\bar U$, the average of the ten squared SEs,
+      and the **imputation variance** $B$, the variance between the ten estimates, times (1 + 1/10):
 
-    $$\text{SE}^2 = \overline{\text{SE}_m^2} + \left(1 + \tfrac{1}{M}\right) \text{Var}(\hat\theta_m), \qquad M = 10$$
+    $$T = \bar U + \left(1 + \tfrac{1}{M}\right) B, \qquad \text{SE} = \sqrt{T}, \qquad M = 10$$
 
     `sample.imputation.declare()` names the ten columns once; `{}` stands for the number of the plausible value.
     It is experimental in svy 2026.3, and svy warns about it the first time.
