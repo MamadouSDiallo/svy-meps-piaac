@@ -15,7 +15,7 @@ Two worked examples of design-based survey analysis in Python with [svy](https:/
 
 - **declare** the design with Fay's BRR replicate weights, as the file documents them,
 - **estimate** with replication,
-- **combine** the ten plausible values with Rubin's rules, step by step and then as a function,
+- **combine** the ten plausible values with Rubin's rules, by naming them once with `declare()`,
 - see **what goes into the standard error**: the variance method, the replicates declared, the plausible values combined,
 - **check** the means by domain, gender and age group, and the share at Level 1 or below.
 
@@ -47,7 +47,7 @@ Each step is its own cell showing its result, and a table puts svy's results nex
    cd svy-meps-piaac
    ```
 
-3. Install the packages at the versions in `uv.lock` (Python 3.14, svy 2026.0 with its `report` extra for formatted results, Polars, Altair, marimo):
+3. Install the packages at the versions in `uv.lock` (Python 3.14, svy 2026.3 with its `report` extra for formatted results, Polars, Altair, marimo):
 
    ```bash
    uv sync
